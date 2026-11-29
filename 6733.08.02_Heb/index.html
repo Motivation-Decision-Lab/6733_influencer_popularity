@@ -43,6 +43,7 @@
 .ownerProfile .instructionError,
 .ownerProfile .instructionError strong { font-size: inherit; }
 .profileBenchmark { margin-top: .5rem; }
+.accuracyReminder, .trialBenchmark { margin-top: .25rem; font-size: 14px; line-height: 1.4; }
 
 .revision .initialRecapPanel > .forecastLabel,
 .revision .initialRecapPanel > .initialValue { position: relative; left: 6px; }
@@ -148,6 +149,11 @@
 <script>
 
 
+const accuracyDirectionReminder = 'ככל שהשגיאה קטנה יותר, כך התחזיות מדויקות יותר.';
+const trialBenchmarkDisplay = '7.40';
+function showTrialAccuracyReminder(row) {
+  return row.information_available === '1';
+}
 const meanErrorsToRate = ['2.1', '2.2', '7.40', '12.3'];
 
 function accuracyRatingQuestions(ratings = {}) {
@@ -389,7 +395,7 @@ return {forVersion,assignments:()=>JSON.parse(JSON.stringify(ASSIGNMENTS))};
         information_available: available ? '1' : '0', historical_mae_display: score, score_mapping: c.scoreMapping,
         presentation_revision: REVISION, accuracy_display_label: available ? 'Average absolute error in past stock-price forecasts' : 'Not yet available',
         diagnostic_text: available ? 'Stock-forecasting track record. Average absolute error: '+score+' points.' : 'Stock-forecasting track record. Not yet available',
-        comparison_benchmark_display: '', comparison_benchmark_displayed_numeric: null};
+        comparison_benchmark_display: available ? trialBenchmarkDisplay : '', comparison_benchmark_displayed_numeric: available ? Number(trialBenchmarkDisplay) : null};
     });
   }
   function validForecast(raw) {
@@ -418,8 +424,8 @@ return {forVersion,assignments:()=>JSON.parse(JSON.stringify(ASSIGNMENTS))};
         information_available: available ? 1 : 0, followers: Number(r.followers), followers_display: r.followers_display,
         posts: Number(r.posts), following: Number(r.following), claimed_previous_forecasts: Number(r.claimed_previous_forecasts), previous_forecasts_displayed: 0,
         historical_mae_display: r.historical_mae_display, historical_mae_displayed_numeric: available ? Number(r.historical_mae_display) : null,
-        accuracy_display_location:r.accuracy_display_location, accuracy_display_label:available?"Average absolute error in past stock-price forecasts":"Not yet available", accuracy_direction_reminder_displayed:0,
-        disclosure_text:r.disclosure_text, disclosure_displayed:0, diagnostic_text:available?"Stock-forecasting track record. Average absolute error: "+r.historical_mae_display+" points.":"Stock-forecasting track record. Not yet available", comparison_benchmark_display:"", comparison_benchmark_displayed_numeric:null, index_points_caption_displayed:0,
+        accuracy_display_location:r.accuracy_display_location, accuracy_display_label:available?"Average absolute error in past stock-price forecasts":"Not yet available", accuracy_direction_reminder_displayed:b?.accuracy_direction_reminder_displayed ?? 0,
+        disclosure_text:r.disclosure_text, disclosure_displayed:0, diagnostic_text:available?"Stock-forecasting track record. Average absolute error: "+r.historical_mae_display+" points.":"Stock-forecasting track record. Not yet available", comparison_benchmark_display:b?.comparison_benchmark_display || '', comparison_benchmark_displayed_numeric:b?.comparison_benchmark_display ? Number(b.comparison_benchmark_display) : null, index_points_caption_displayed:0,
         forecast_display: r.forecast_display, advisor_point: advice, comments_display: r.comments_display,
         posted_hours_ago_display: r.posted_hours_ago_display, post_render_mode:"html_profile_forecast_record_with_source_avatar_footer", post_image_role:"footer_source", post_image_file: r.post_image_file, post_image_sha256: r.post_image_sha256,
         initial_point: initial, final_point: final, woa_raw: a && b ? woa(initial, final, advice) : null,
@@ -610,7 +616,7 @@ return {forVersion,assignments:()=>JSON.parse(JSON.stringify(ASSIGNMENTS))};
     const initialId=example?'exampleInitialRecap'+suffix:'initialRecap', postId=example?'examplePost'+suffix:'trialPost', inputId=example?'exampleFinal'+suffix:'forecast';
     const help=example?'זוהי דוגמה. את התחזית הסופית שלך יהיה אפשר להזין במהלך המשימה.':'אפשר ללחוץ באזור המוצל של תקופה 10, או להקליד ערך בין 50 ל־150. כדי לראות ערכים מחוץ לטווח המוצג, יש לגרור את הגרף למעלה או למטה.';
     return '<div class="valuePanel initialRecapPanel"><div class="forecastLabel">התחזית הראשונית שלך</div><div class="initialValue" id="'+initialId+'">'+initial.toFixed(2)+'</div></div>'+
-      instructionPost(r,'',postId)+
+      instructionPost(r,'',postId,example ? 'example' : 'trial')+
       '<div class="valuePanel" style="margin-top:16px"><label class="forecastLabel" for="'+inputId+'">התחזית הסופית שלך</label><input id="'+inputId+'" class="finalInput" type="number" min="50" max="150" step="0.01" value="'+esc(raw)+'" '+(example?'disabled':'')+'><p class="small">'+help+'</p>'+(example?'':button())+'</div>';
   }
   function exampleRows() {
@@ -620,11 +626,16 @@ return {forVersion,assignments:()=>JSON.parse(JSON.stringify(ASSIGNMENTS))};
   function accountHeader(r,imageId) {
     return '<div class="accountHeader"><div class="avatarCrop"><img id="'+imageId+'" src="'+esc(IntegratedApp.image(r.avatar_image_file))+'" alt="תמונת הפרופיל של '+esc(r.username)+'"></div><div class="accountIdentity"><div class="accountName">'+esc(r.username)+'</div><div class="accountStats"><div><strong>'+esc(r.posts)+'</strong><span>פוסטים</span></div><div><strong>'+esc(heOption(r.followers_display))+'</strong><span>עוקבים</span></div><div><strong>'+esc(r.following)+'</strong><span>במעקב</span></div></div></div></div>';
   }
-  function recordPanel(r, showBenchmark = false) {
-    return '<div class="instructionRecord"><h3><svg class="recordIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 16L8 10L13 14L22 3M17 3H22V8M3 19V23M8 15V23M13 18V23M18 12V23" fill="none" stroke="currentColor" stroke-width="1.5"/></svg> דיוק תחזיות העבר לגבי מחירי מניות</h3>'+(r.information_available==='1'?'<div class="instructionError">שגיאה ממוצעת: <strong>'+esc(r.historical_mae_display)+'</strong> נקודות</div>'+(showBenchmark ? '<div class="profileBenchmark">'+esc(SETTINGS.part2.benchmark_sentence)+'</div>' : ''):'<div class="instructionUnavailable">המידע עדיין אינו זמין</div>')+'</div>';
+  function recordPanel(r, view) {
+    const reminder = view === 'trial' && showTrialAccuracyReminder(r)
+      ? '<div class="accuracyReminder">' + accuracyDirectionReminder + '</div>' +
+        '<div class="trialBenchmark">לשם השוואה, השגיאה הממוצעת של כל המשתתפים במשימה היא: <bdi dir="ltr">' +
+        esc(r.comparison_benchmark_display) + '</bdi></div>'
+      : '';
+    return '<div class="instructionRecord"><h3><svg class="recordIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 16L8 10L13 14L22 3M17 3H22V8M3 19V23M8 15V23M13 18V23M18 12V23" fill="none" stroke="currentColor" stroke-width="1.5"/></svg> דיוק תחזיות העבר לגבי מחירי מניות</h3>'+(r.information_available==='1'?'<div class="instructionError">שגיאה ממוצעת: <strong>'+esc(r.historical_mae_display)+'</strong> נקודות</div>'+(view === 'profile' ? '<div class="profileBenchmark">'+esc(SETTINGS.part2.benchmark_sentence)+'</div>' : ''):'<div class="instructionUnavailable">המידע עדיין אינו זמין</div>')+reminder+'</div>';
   }
-  function instructionPost(r,code,imageId) {
-    return '<div class="instructionPost">'+accountHeader(r,imageId||'examplePost'+code)+'<div class="instructionPostBody"><div class="instructionPostInner"><h3 class="forecastLabel">התחזית שלי למניה זו</h3><div class="instructionAdvice">'+esc(r.forecast_display)+'</div>'+recordPanel(r)+'</div></div><div class="postFooterCrop"><img src="'+esc(IntegratedApp.image(r.post_image_file))+'" alt=""></div>'+hePostMeta(r)+'</div>';
+  function instructionPost(r,code,imageId,view = 'post') {
+    return '<div class="instructionPost">'+accountHeader(r,imageId||'examplePost'+code)+'<div class="instructionPostBody"><div class="instructionPostInner"><h3 class="forecastLabel">התחזית שלי למניה זו</h3><div class="instructionAdvice">'+esc(r.forecast_display)+'</div>'+recordPanel(r,view)+'</div></div><div class="postFooterCrop"><img src="'+esc(IntegratedApp.image(r.post_image_file))+'" alt=""></div>'+hePostMeta(r)+'</div>';
   }
   function profileQuestions(r,number) {
     const rotation=(Number(config.version.slice(1))+number-2)%4;
@@ -636,7 +647,7 @@ return {forVersion,assignments:()=>JSON.parse(JSON.stringify(ASSIGNMENTS))};
     if(!state.part2_check.blocks[number]) {
       if(!commit(s=>{s.part2_check.blocks[number]={block_number:number,condition:code,adviser_profile_id:r.adviser_profile_id,opened_at:timeNow(),first_responses:{},changes:[],attempts:[],passed:false};}))return;
     }
-    $('content').innerHTML='<h1>'+esc(SETTINGS.part2.title)+'</h1><h2>פרופיל אינסטגרם '+number+' מתוך 4</h2><div class="instructionCopy">'+paragraphList(copy.paragraphs)+'</div><div class="instructionLayout"><section class="accountExample" aria-label="פרופיל החשבון"><div class="ownerProfile">'+accountHeader(r,'profileAvatar')+recordPanel(r,true)+'</div></section><section class="instructionQuestions">'+questions.map(q=>'<fieldset id="check_'+q.key+'"><legend>'+esc(q.prompt)+'</legend>'+radio(prefix+q.key,q.options,state.part2_check.answers[prefix+q.key])+'</fieldset>').join('')+button(copy.button)+'</section></div>';
+    $('content').innerHTML='<h1>'+esc(SETTINGS.part2.title)+'</h1><h2>פרופיל אינסטגרם '+number+' מתוך 4</h2><div class="instructionCopy">'+paragraphList(copy.paragraphs)+'</div><div class="instructionLayout"><section class="accountExample" aria-label="פרופיל החשבון"><div class="ownerProfile">'+accountHeader(r,'profileAvatar')+recordPanel(r,'profile')+'</div></section><section class="instructionQuestions">'+questions.map(q=>'<fieldset id="check_'+q.key+'"><legend>'+esc(q.prompt)+'</legend>'+radio(prefix+q.key,q.options,state.part2_check.answers[prefix+q.key])+'</fieldset>').join('')+button(copy.button)+'</section></div>';
     const image=$('profileAvatar');$('next').disabled=true;
     const loaded=()=>{$('next').disabled=!(image.complete&&image.naturalWidth>0&&image.naturalWidth===image.naturalHeight);};image.onload=loaded;image.onerror=()=>warn('הפרופיל לא נטען. יש לטעון מחדש את הדף.');loaded();
     for(const q of questions) saveRadio(prefix+q.key,(s,value)=>{
@@ -711,7 +722,7 @@ return {forVersion,assignments:()=>JSON.parse(JSON.stringify(ASSIGNMENTS))};
         move(s=>{const p=s.practice[s.practice_index];p.passed=true;p.final_value=n;p.active_ms=activeMs(s);p.completed_at=timeNow();log(s,'practice_submitted',{practice:s.practice_index+1});if(s.practice_index===0)s.practice_index=1;else{s.stage='initial';s.trial_index=0;}});
       }else if(revision){
         if(!(seenCache[key].initial && seenCache[key].advice)){warn('כדי להמשיך יש לגרור את הגרף עד ששני סימוני התחזית נצפו.');return;}
-        move(s=>{s.final.push({trial_order:i+1,initial_trial_order:Number(r.trial_order),block_number:r.block_number,block_trial:r.block_trial,stock_id:r.stock_id,value:n,submitted_at:timeNow(),active_ms:activeMs(s),initial_seen:seenCache[key].initial,advice_seen:seenCache[key].advice});log(s,'final_submitted',{trial:i+1});if(i===31){s.stage='purpose';s.trial_index=0;}else {s.trial_index++;if((i+1)%8===0)s.stage='block_intro';}});
+        move(s=>{s.final.push({trial_order:i+1,initial_trial_order:Number(r.trial_order),block_number:r.block_number,block_trial:r.block_trial,stock_id:r.stock_id,value:n,submitted_at:timeNow(),active_ms:activeMs(s),initial_seen:seenCache[key].initial,advice_seen:seenCache[key].advice,accuracy_direction_reminder_displayed:Number(showTrialAccuracyReminder(r)),comparison_benchmark_display:r.comparison_benchmark_display});log(s,'final_submitted',{trial:i+1});if(i===31){s.stage='purpose';s.trial_index=0;}else {s.trial_index++;if((i+1)%8===0)s.stage='block_intro';}});
       }else{
         move(s=>{s.initial.push({trial_order:i+1,stock_id:r.stock_id,value:n,submitted_at:timeNow(),active_ms:activeMs(s)});log(s,'initial_submitted',{trial:i+1});if(i===31){s.stage='part2_profile';s.trial_index=0;}else s.trial_index++;});
       }
@@ -1081,7 +1092,7 @@ window.PILOT_CONFIG = {"study_id":"6733.08.02","design_label":"6733.08.02_four_b
         information_available: available ? '1' : '0', historical_mae_display: score, score_mapping: mapping,
         presentation_revision: REVISION, accuracy_display_label: available ? 'Average absolute error in past stock-price forecasts' : 'Not yet available',
         diagnostic_text: available ? 'Stock-forecasting track record. Average absolute error: '+score+' points.' : 'Stock-forecasting track record. Not yet available',
-        comparison_benchmark_display: '', comparison_benchmark_displayed_numeric: null};
+        comparison_benchmark_display: available ? trialBenchmarkDisplay : '', comparison_benchmark_displayed_numeric: available ? Number(trialBenchmarkDisplay) : null};
     });
   }
   function validForecast(raw) {
@@ -1111,8 +1122,8 @@ window.PILOT_CONFIG = {"study_id":"6733.08.02","design_label":"6733.08.02_four_b
         information_available: available ? 1 : 0, followers: Number(r.followers), followers_display: r.followers_display,
         posts: Number(r.posts), following: Number(r.following), claimed_previous_forecasts: Number(r.claimed_previous_forecasts), previous_forecasts_displayed: 0,
         historical_mae_display: r.historical_mae_display, historical_mae_displayed_numeric: available ? Number(r.historical_mae_display) : null,
-        accuracy_display_location:r.accuracy_display_location, accuracy_display_label:available?"Average absolute error in past stock-price forecasts":"Not yet available", accuracy_direction_reminder_displayed:0,
-        disclosure_text:r.disclosure_text, disclosure_displayed:0, diagnostic_text:available?"Stock-forecasting track record. Average absolute error: "+r.historical_mae_display+" points.":"Stock-forecasting track record. Not yet available", comparison_benchmark_display:"", comparison_benchmark_displayed_numeric:null, index_points_caption_displayed:0,
+        accuracy_display_location:r.accuracy_display_location, accuracy_display_label:available?"Average absolute error in past stock-price forecasts":"Not yet available", accuracy_direction_reminder_displayed:b?.accuracy_direction_reminder_displayed ?? 0,
+        disclosure_text:r.disclosure_text, disclosure_displayed:0, diagnostic_text:available?"Stock-forecasting track record. Average absolute error: "+r.historical_mae_display+" points.":"Stock-forecasting track record. Not yet available", comparison_benchmark_display:b?.comparison_benchmark_display || '', comparison_benchmark_displayed_numeric:b?.comparison_benchmark_display ? Number(b.comparison_benchmark_display) : null, index_points_caption_displayed:0,
         forecast_display: r.forecast_display, advisor_point: advice, comments_display: r.comments_display,
         posted_hours_ago_display: r.posted_hours_ago_display, post_render_mode:"html_profile_forecast_record_with_source_avatar_footer", post_image_role:"footer_source", post_image_file: r.post_image_file, post_image_sha256: r.post_image_sha256,
         initial_point: initial, final_point: final, woa_raw: a && b ? woa(initial, final, advice) : null,
@@ -1754,7 +1765,7 @@ const api={pick,questions};if(typeof module==='object')module.exports=api;else r
     const initialId=example?'exampleInitialRecap'+suffix:'initialRecap', postId=example?'examplePost'+suffix:'trialPost', inputId=example?'exampleFinal'+suffix:'forecast';
     const help=example?'זוהי דוגמה. את התחזית הסופית שלך יהיה אפשר להזין במהלך המשימה.':'אפשר ללחוץ באזור המוצל של תקופה 10, או להקליד ערך בין 50 ל־150. כדי לראות ערכים מחוץ לטווח המוצג, יש לגרור את הגרף למעלה או למטה.';
     return '<div class="valuePanel initialRecapPanel"><div class="forecastLabel">התחזית הראשונית שלך</div><div class="initialValue" id="'+initialId+'">'+initial.toFixed(2)+'</div></div>'+
-      instructionPost(r,'',postId)+
+      instructionPost(r,'',postId,example ? 'example' : 'trial')+
       '<div class="valuePanel" style="margin-top:16px"><label class="forecastLabel" for="'+inputId+'">התחזית הסופית שלך</label><input id="'+inputId+'" class="finalInput" type="number" min="50" max="150" step="0.01" value="'+esc(raw)+'" '+(example?'disabled':'')+'><p class="small">'+help+'</p>'+(example?'':button())+'</div>';
   }
   function exampleRows() {
@@ -1764,11 +1775,16 @@ const api={pick,questions};if(typeof module==='object')module.exports=api;else r
   function accountHeader(r,imageId) {
     return '<div class="accountHeader"><div class="avatarCrop"><img id="'+imageId+'" src="'+esc(IntegratedApp.image(r.avatar_image_file))+'" alt="תמונת הפרופיל של '+esc(r.username)+'"></div><div class="accountIdentity"><div class="accountName">'+esc(r.username)+'</div><div class="accountStats"><div><strong>'+esc(r.posts)+'</strong><span>פוסטים</span></div><div><strong>'+esc(heOption(r.followers_display))+'</strong><span>עוקבים</span></div><div><strong>'+esc(r.following)+'</strong><span>במעקב</span></div></div></div></div>';
   }
-  function recordPanel(r, showBenchmark = false) {
-    return '<div class="instructionRecord"><h3><svg class="recordIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 16L8 10L13 14L22 3M17 3H22V8M3 19V23M8 15V23M13 18V23M18 12V23" fill="none" stroke="currentColor" stroke-width="1.5"/></svg> דיוק תחזיות העבר לגבי מחירי מניות</h3>'+(r.information_available==='1'?'<div class="instructionError">שגיאה ממוצעת: <strong>'+esc(r.historical_mae_display)+'</strong> נקודות</div>'+(showBenchmark ? '<div class="profileBenchmark">'+esc(SETTINGS.part2.benchmark_sentence)+'</div>' : ''):'<div class="instructionUnavailable">המידע עדיין אינו זמין</div>')+'</div>';
+  function recordPanel(r, view) {
+    const reminder = view === 'trial' && showTrialAccuracyReminder(r)
+      ? '<div class="accuracyReminder">' + accuracyDirectionReminder + '</div>' +
+        '<div class="trialBenchmark">לשם השוואה, השגיאה הממוצעת של כל המשתתפים במשימה היא: <bdi dir="ltr">' +
+        esc(r.comparison_benchmark_display) + '</bdi></div>'
+      : '';
+    return '<div class="instructionRecord"><h3><svg class="recordIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 16L8 10L13 14L22 3M17 3H22V8M3 19V23M8 15V23M13 18V23M18 12V23" fill="none" stroke="currentColor" stroke-width="1.5"/></svg> דיוק תחזיות העבר לגבי מחירי מניות</h3>'+(r.information_available==='1'?'<div class="instructionError">שגיאה ממוצעת: <strong>'+esc(r.historical_mae_display)+'</strong> נקודות</div>'+(view === 'profile' ? '<div class="profileBenchmark">'+esc(SETTINGS.part2.benchmark_sentence)+'</div>' : ''):'<div class="instructionUnavailable">המידע עדיין אינו זמין</div>')+reminder+'</div>';
   }
-  function instructionPost(r,code,imageId) {
-    return '<div class="instructionPost">'+accountHeader(r,imageId||'examplePost'+code)+'<div class="instructionPostBody"><div class="instructionPostInner"><h3 class="forecastLabel">התחזית שלי למניה זו</h3><div class="instructionAdvice">'+esc(r.forecast_display)+'</div>'+recordPanel(r)+'</div></div><div class="postFooterCrop"><img src="'+esc(IntegratedApp.image(r.post_image_file))+'" alt=""></div>'+hePostMeta(r)+'</div>';
+  function instructionPost(r,code,imageId,view = 'post') {
+    return '<div class="instructionPost">'+accountHeader(r,imageId||'examplePost'+code)+'<div class="instructionPostBody"><div class="instructionPostInner"><h3 class="forecastLabel">התחזית שלי למניה זו</h3><div class="instructionAdvice">'+esc(r.forecast_display)+'</div>'+recordPanel(r,view)+'</div></div><div class="postFooterCrop"><img src="'+esc(IntegratedApp.image(r.post_image_file))+'" alt=""></div>'+hePostMeta(r)+'</div>';
   }
   function profileQuestions(r,number) {
     const rotation=(Number(config.scheduleId.slice(1))+number-2)%4;
@@ -1780,7 +1796,7 @@ const api={pick,questions};if(typeof module==='object')module.exports=api;else r
     if(!state.part2_check.blocks[number]) {
       if(!commit(s=>{s.part2_check.blocks[number]={block_number:number,condition:code,adviser_profile_id:r.adviser_profile_id,opened_at:timeNow(),first_responses:{},changes:[],attempts:[],passed:false};}))return;
     }
-    $('content').innerHTML='<h1>'+esc(SETTINGS.part2.title)+'</h1><h2>פרופיל אינסטגרם '+number+' מתוך 4</h2><div class="instructionCopy">'+paragraphList(copy.paragraphs)+'</div><div class="instructionLayout"><section class="accountExample" aria-label="פרופיל החשבון"><div class="ownerProfile">'+accountHeader(r,'profileAvatar')+recordPanel(r,true)+'</div></section><section class="instructionQuestions">'+questions.map(q=>'<fieldset id="check_'+q.key+'"><legend>'+esc(q.prompt)+'</legend>'+radio(prefix+q.key,q.options,state.part2_check.answers[prefix+q.key])+'</fieldset>').join('')+button(copy.button)+'</section></div>';
+    $('content').innerHTML='<h1>'+esc(SETTINGS.part2.title)+'</h1><h2>פרופיל אינסטגרם '+number+' מתוך 4</h2><div class="instructionCopy">'+paragraphList(copy.paragraphs)+'</div><div class="instructionLayout"><section class="accountExample" aria-label="פרופיל החשבון"><div class="ownerProfile">'+accountHeader(r,'profileAvatar')+recordPanel(r,'profile')+'</div></section><section class="instructionQuestions">'+questions.map(q=>'<fieldset id="check_'+q.key+'"><legend>'+esc(q.prompt)+'</legend>'+radio(prefix+q.key,q.options,state.part2_check.answers[prefix+q.key])+'</fieldset>').join('')+button(copy.button)+'</section></div>';
     waitForScreenImage($('profileAvatar'), $('next'), 'הפרופיל לא נטען. יש לטעון מחדש את הדף.');
     for(const q of questions) saveRadio(prefix+q.key,(s,value)=>{
       s.part2_check.answers[prefix+q.key]=value;
@@ -1850,7 +1866,7 @@ const api={pick,questions};if(typeof module==='object')module.exports=api;else r
         move(s=>{const p=s.practice[s.practice_index];p.passed=true;p.final_value=n;p.active_ms=activeMs(s);p.completed_at=timeNow();log(s,'practice_submitted',{practice:s.practice_index+1});if(s.practice_index===0)s.practice_index=1;else{s.stage='initial';s.trial_index=0;}});
       }else if(revision){
         if(!(seenCache[key].initial && seenCache[key].advice)){warn('כדי להמשיך יש לגרור את הגרף עד ששני סימוני התחזית נצפו.');return;}
-        move(s=>{s.final.push({trial_order:i+1,initial_trial_order:Number(r.trial_order),block_number:r.block_number,block_trial:r.block_trial,stock_id:r.stock_id,value:n,submitted_at:timeNow(),active_ms:activeMs(s),initial_seen:seenCache[key].initial,advice_seen:seenCache[key].advice});log(s,'final_submitted',{trial:i+1});if(i===31){s.stage='purpose';s.trial_index=0;}else {s.trial_index++;if((i+1)%8===0)s.stage='block_intro';}});
+        move(s=>{s.final.push({trial_order:i+1,initial_trial_order:Number(r.trial_order),block_number:r.block_number,block_trial:r.block_trial,stock_id:r.stock_id,value:n,submitted_at:timeNow(),active_ms:activeMs(s),initial_seen:seenCache[key].initial,advice_seen:seenCache[key].advice,accuracy_direction_reminder_displayed:Number(showTrialAccuracyReminder(r)),comparison_benchmark_display:r.comparison_benchmark_display});log(s,'final_submitted',{trial:i+1});if(i===31){s.stage='purpose';s.trial_index=0;}else {s.trial_index++;if((i+1)%8===0)s.stage='block_intro';}});
       }else{
         move(s=>{s.initial.push({trial_order:i+1,stock_id:r.stock_id,value:n,submitted_at:timeNow(),active_ms:activeMs(s)});log(s,'initial_submitted',{trial:i+1});if(i===31){s.stage='part2_profile';s.trial_index=0;}else s.trial_index++;});
       }
